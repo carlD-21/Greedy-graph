@@ -1,0 +1,1491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Greedy Graph Algorithms Visualizer</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #4a6fa5;
+            --secondary-color: #6b8cbc;
+            --accent-color: #ff6b6b;
+            --success-color: #51cf66;
+            --warning-color: #ffd43b;
+            --background-color: #f8f9fa;
+            --panel-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #dee2e6;
+            --edge-weight-color: #333333;
+        }
+        
+        .dark-mode {
+            --primary-color: #5c7fb8;
+            --secondary-color: #7a96ca;
+            --accent-color: #ff8585;
+            --success-color: #69db7c;
+            --warning-color: #ffec99;
+            --background-color: #1a1a2e;
+            --panel-bg: #16213e;
+            --text-color: #e6e6e6;
+            --border-color: #2d3748;
+            --edge-weight-color: #e6e6e6;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: var(--background-color);
+            color: var(--text-color);
+            transition: background-color 0.3s, color 0.3s;
+        }
+        
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            padding: 10px;
+            gap: 10px;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        
+        .main-content {
+            display: flex;
+            flex: 1;
+            gap: 10px;
+            overflow: hidden;
+        }
+        
+        .graph-container {
+            flex: 3;
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .controls-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 300px;
+        }
+        
+        .panel {
+            background-color: var(--panel-bg);
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            padding: 15px;
+            overflow-y: auto;
+        }
+        
+        .panel-title {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: var(--primary-color);
+        }
+        
+        .button-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 15px;
+        }
+        
+        button {
+            padding: 8px 12px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 0.9rem;
+        }
+        
+        button:hover {
+            background-color: var(--secondary-color);
+        }
+        
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        
+        .algorithm-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        select, input {
+            padding: 8px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            background-color: var(--panel-bg);
+            color: var(--text-color);
+        }
+        
+        .weight-controls {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        
+        .weight-controls input {
+            flex: 1;
+        }
+        
+        .speed-controls {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        
+        .speed-controls input {
+            flex: 1;
+        }
+        
+        .results {
+            margin-top: 15px;
+        }
+        
+        .log {
+            margin-top: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            background-color: var(--background-color);
+        }
+        
+        .log-entry {
+            margin-bottom: 5px;
+        }
+        
+        .theme-toggle {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-color);
+        }
+        
+        .node {
+            cursor: pointer;
+        }
+        
+        .node-label {
+            font-weight: bold;
+            text-anchor: middle;
+            pointer-events: none;
+            user-select: none;
+            fill: white;
+        }
+        
+        .edge {
+            stroke: #999;
+            stroke-width: 2;
+        }
+        
+        .edge-label {
+            font-size: 12px;
+            text-anchor: middle;
+            pointer-events: none;
+            user-select: none;
+            fill: var(--edge-weight-color);
+            font-weight: bold;
+            paint-order: stroke;
+            stroke: var(--background-color);
+            stroke-width: 3px;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        
+        .active-node {
+            stroke: var(--accent-color);
+            stroke-width: 3;
+        }
+        
+        .visited-node {
+            fill: var(--success-color);
+        }
+        
+        .start-node {
+            fill: #9b59b6;
+        }
+        
+        .mst-edge {
+            stroke: var(--success-color);
+            stroke-width: 3;
+        }
+        
+        .shortest-path-edge {
+            stroke: var(--accent-color);
+            stroke-width: 3;
+        }
+        
+        .current-edge {
+            stroke: #ff0000;
+            stroke-width: 3;
+        }
+        
+        .candidate-edge {
+            stroke: #3498db;
+            stroke-width: 3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Greedy Graph Algorithms Visualizer</h1>
+            <button class="theme-toggle" id="themeToggle">🌙</button>
+        </div>
+        
+        <div class="main-content">
+            <div class="graph-container" id="graphCanvas">
+                <!-- Graph visualization will be rendered here -->
+            </div>
+            
+            <div class="controls-container">
+                <div class="panel">
+                    <h3 class="panel-title">Graph Controls</h3>
+                    <div class="button-group">
+                        <button id="addNodeBtn">Add Node</button>
+                        <button id="addEdgeBtn">Add Edge</button>
+                        <button id="removeNodeBtn">Remove Node</button>
+                        <button id="removeEdgeBtn">Remove Edge</button>
+                        <button id="setStartNodeBtn">Set Start Node</button>
+                    </div>
+                    
+                    <div class="weight-controls">
+                        <input type="number" id="edgeWeight" placeholder="Edge weight" min="1" value="1">
+                        <button id="setWeightBtn">Set Weight</button>
+                    </div>
+                    
+                    <div class="button-group">
+                        <button id="randomGraphBtn">Random Graph</button>
+                        <button id="resetGraphBtn">Reset Graph</button>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <h3 class="panel-title">Algorithm Controls</h3>
+                    <div class="algorithm-controls">
+                        <select id="algorithmSelect">
+                            <option value="kruskal">Kruskal's Algorithm (MST)</option>
+                            <option value="prim">Prim's Algorithm (MST)</option>
+                            <option value="boruvka">Boruvka's Algorithm (MST)</option>
+                            <option value="dijkstra">Dijkstra's Algorithm (Shortest Path)</option>
+                            <option value="dial">Dial's Algorithm (Shortest Path)</option>
+                        </select>
+                        
+                        <div class="speed-controls">
+                            <label for="speedControl">Speed:</label>
+                            <input type="range" id="speedControl" min="1" max="10" value="5">
+                            <span id="speedValue">5</span>
+                        </div>
+                        
+                        <div class="button-group">
+                            <button id="runAlgorithmBtn">Run Algorithm</button>
+                            <button id="resetVizBtn" disabled>Reset Visualization</button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="panel">
+                    <h3 class="panel-title">Algorithm Results</h3>
+                    <div class="results" id="results">
+                        <p>No results yet. Run an algorithm to see results.</p>
+                    </div>
+                    
+                    <h3 class="panel-title" style="margin-top: 15px;">Execution Log</h3>
+                    <div class="log" id="log">
+                        <div class="log-entry">Welcome to the Greedy Graph Algorithms Visualizer!</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Main application state
+        const state = {
+            nodes: [],
+            edges: [],
+            nextNodeId: 1,
+            selectedAlgorithm: 'kruskal',
+            isVisualizationRunning: false,
+            visualizationStep: 0,
+            currentAlgorithm: null,
+            mode: 'idle',
+            sourceNode: null,
+            targetNode: null,
+            edgeWeight: 1,
+            darkMode: false,
+            startNode: null,
+            visualizationSpeed: 500,
+            visualizationInterval: null,
+            isDragging: false,
+            mstEdges: [],
+            shortestPathEdges: [],
+            currentEdges: []
+        };
+
+        // D3.js graph visualization elements
+        let svg, nodesGroup, edgesGroup, labelsGroup;
+
+        // Initialize the application
+        function init() {
+            createGraphVisualization();
+            setupEventListeners();
+            addLogEntry("Application initialized. Start by adding nodes and edges.");
+        }
+
+        // Create the D3.js graph visualization
+        function createGraphVisualization() {
+            const container = document.getElementById('graphCanvas');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            // Clear any existing SVG
+            d3.select('#graphCanvas').select('svg').remove();
+
+            // Create SVG
+            svg = d3.select('#graphCanvas')
+                .append('svg')
+                .attr('width', width)
+                .attr('height', height);
+
+            // Create groups for edges, nodes, and labels
+            edgesGroup = svg.append('g').attr('class', 'edges');
+            nodesGroup = svg.append('g').attr('class', 'nodes');
+            labelsGroup = svg.append('g').attr('class', 'labels');
+
+            // Initial render
+            updateGraph();
+        }
+
+        // Update the graph visualization
+        function updateGraph() {
+            // Update edges
+            const edges = edgesGroup.selectAll('.edge')
+                .data(state.edges, d => `${d.source.id}-${d.target.id}`);
+
+            edges.enter()
+                .append('line')
+                .attr('class', 'edge')
+                .merge(edges)
+                .attr('x1', d => d.source.x)
+                .attr('y1', d => d.source.y)
+                .attr('x2', d => d.target.x)
+                .attr('y2', d => d.target.y)
+                .attr('class', d => {
+                    if (state.mstEdges.some(e => 
+                        (e.source.id === d.source.id && e.target.id === d.target.id) ||
+                        (e.source.id === d.target.id && e.target.id === d.source.id)
+                    )) {
+                        return 'edge mst-edge';
+                    } else if (state.shortestPathEdges.some(e => 
+                        (e.source.id === d.source.id && e.target.id === d.target.id) ||
+                        (e.source.id === d.target.id && e.target.id === d.source.id)
+                    )) {
+                        return 'edge shortest-path-edge';
+                    } else if (state.currentEdges.some(e => 
+                        (e.source.id === d.source.id && e.target.id === d.target.id) ||
+                        (e.source.id === d.target.id && e.target.id === d.source.id)
+                    )) {
+                        return 'edge current-edge';
+                    } else {
+                        return 'edge';
+                    }
+                });
+
+            edges.exit().remove();
+
+            // Update edge labels
+            const edgeLabels = labelsGroup.selectAll('.edge-label')
+                .data(state.edges, d => `${d.source.id}-${d.target.id}`);
+
+            edgeLabels.enter()
+                .append('text')
+                .attr('class', 'edge-label')
+                .merge(edgeLabels)
+                .attr('x', d => {
+                    return (d.source.x + d.target.x) / 2;
+                })
+                .attr('y', d => {
+                    const midY = (d.source.y + d.target.y) / 2;
+                    // Calculate perpendicular offset
+                    const dx = d.target.x - d.source.x;
+                    const dy = d.target.y - d.source.y;
+                    const length = Math.sqrt(dx * dx + dy * dy);
+                    if (length === 0) return midY;
+                    
+                    const offsetX = -dy / length * 15;
+                    const offsetY = dx / length * 15;
+                    return midY + offsetY;
+                })
+                .text(d => d.weight);
+
+            edgeLabels.exit().remove();
+
+            // Update nodes
+            const nodes = nodesGroup.selectAll('.node')
+                .data(state.nodes, d => d.id);
+
+            const newNodes = nodes.enter()
+                .append('circle')
+                .attr('class', 'node')
+                .attr('r', 20)
+                .attr('fill', d => d.id === state.startNode ? '#9b59b6' : '#4a6fa5')
+                .call(d3.drag()
+                    .on('start', dragStarted)
+                    .on('drag', dragged)
+                    .on('end', dragEnded));
+
+            nodes.merge(newNodes)
+                .attr('cx', d => d.x)
+                .attr('cy', d => d.y)
+                .attr('fill', d => {
+                    if (d.id === state.startNode) return '#9b59b6';
+                    if (d.visited) return '#51cf66';
+                    return '#4a6fa5';
+                });
+
+            nodes.exit().remove();
+
+            // Update node labels
+            const nodeLabels = labelsGroup.selectAll('.node-label')
+                .data(state.nodes, d => d.id);
+
+            nodeLabels.enter()
+                .append('text')
+                .attr('class', 'node-label')
+                .merge(nodeLabels)
+                .attr('x', d => d.x)
+                .attr('y', d => d.y)
+                .attr('dy', 5)
+                .text(d => d.id);
+
+            nodeLabels.exit().remove();
+        }
+
+        // Drag functions for nodes
+        function dragStarted(event, d) {
+            state.isDragging = true;
+        }
+
+        function dragged(event, d) {
+            d.x = event.x;
+            d.y = event.y;
+            updateGraph();
+        }
+
+        function dragEnded(event, d) {
+            state.isDragging = false;
+            updateGraph();
+        }
+
+        // Graph manipulation functions
+        function addNode() {
+            state.mode = 'addNode';
+            addLogEntry("Click on the canvas to add a node");
+        }
+
+        function removeNode() {
+            state.mode = 'removeNode';
+            addLogEntry("Click on a node to remove it");
+        }
+
+        function addEdge() {
+            state.mode = 'addEdge';
+            state.sourceNode = null;
+            state.targetNode = null;
+            addLogEntry("Select first node for the edge");
+        }
+
+        function removeEdge() {
+            state.mode = 'removeEdge';
+            addLogEntry("Click on an edge to remove it");
+        }
+
+        function setStartNode() {
+            state.mode = 'setStartNode';
+            addLogEntry("Click on a node to set it as the start node");
+        }
+
+        function handleNodeClick(node) {
+            if (state.mode === 'removeNode') {
+                state.nodes = state.nodes.filter(n => n.id !== node.id);
+                state.edges = state.edges.filter(e => e.source.id !== node.id && e.target.id !== node.id);
+                if (state.startNode === node.id) state.startNode = null;
+                updateGraph();
+                addLogEntry(`Removed node ${node.id}`);
+                state.mode = 'idle';
+            } else if (state.mode === 'addEdge') {
+                if (!state.sourceNode) {
+                    state.sourceNode = node;
+                    addLogEntry(`Selected node ${node.id}. Now select the target node.`);
+                } else if (state.sourceNode.id !== node.id) {
+                    state.targetNode = node;
+                    
+                    const edgeExists = state.edges.some(e => 
+                        (e.source.id === state.sourceNode.id && e.target.id === state.targetNode.id) ||
+                        (e.source.id === state.targetNode.id && e.target.id === state.sourceNode.id)
+                    );
+                    
+                    if (!edgeExists) {
+                        const newEdge = {
+                            source: state.sourceNode,
+                            target: state.targetNode,
+                            weight: state.edgeWeight
+                        };
+                        
+                        state.edges.push(newEdge);
+                        updateGraph();
+                        addLogEntry(`Added edge between nodes ${state.sourceNode.id} and ${state.targetNode.id} with weight ${state.edgeWeight}`);
+                    } else {
+                        addLogEntry(`Edge between nodes ${state.sourceNode.id} and ${state.targetNode.id} already exists`);
+                    }
+                    
+                    state.sourceNode = null;
+                    state.targetNode = null;
+                    state.mode = 'idle';
+                }
+            } else if (state.mode === 'setStartNode') {
+                state.startNode = node.id;
+                updateGraph();
+                addLogEntry(`Set node ${node.id} as start node`);
+                state.mode = 'idle';
+            }
+        }
+
+        function handleEdgeClick(edge) {
+            if (state.mode === 'removeEdge') {
+                state.edges = state.edges.filter(e => 
+                    !(e.source.id === edge.source.id && e.target.id === edge.target.id)
+                );
+                updateGraph();
+                addLogEntry(`Removed edge between nodes ${edge.source.id} and ${edge.target.id}`);
+                state.mode = 'idle';
+            }
+        }
+
+        function handleCanvasClick(x, y) {
+            if (state.mode === 'addNode') {
+                const newNode = {
+                    id: state.nextNodeId++,
+                    x: x,
+                    y: y,
+                    visited: false
+                };
+                
+                state.nodes.push(newNode);
+                updateGraph();
+                addLogEntry(`Added node ${newNode.id} at (${Math.round(x)}, ${Math.round(y)})`);
+                state.mode = 'idle';
+            }
+        }
+
+        function setEdgeWeight() {
+            const weightInput = document.getElementById('edgeWeight');
+            const weight = parseInt(weightInput.value);
+            
+            if (weight > 0) {
+                state.edgeWeight = weight;
+                addLogEntry(`Edge weight set to ${weight}`);
+            } else {
+                addLogEntry("Please enter a valid positive weight");
+            }
+        }
+
+        function generateRandomGraph() {
+            state.nodes = [];
+            state.edges = [];
+            state.nextNodeId = 1;
+            state.startNode = null;
+            state.mstEdges = [];
+            state.shortestPathEdges = [];
+            state.currentEdges = [];
+            
+            const nodeCount = Math.floor(Math.random() * 3) + 6;
+            const width = document.getElementById('graphCanvas').clientWidth;
+            const height = document.getElementById('graphCanvas').clientHeight;
+            
+            for (let i = 0; i < nodeCount; i++) {
+                const angle = (i / nodeCount) * 2 * Math.PI;
+                const radius = Math.min(width, height) * 0.3;
+                
+                state.nodes.push({
+                    id: state.nextNodeId++,
+                    x: width / 2 + radius * Math.cos(angle),
+                    y: height / 2 + radius * Math.sin(angle),
+                    visited: false
+                });
+            }
+            
+            for (let i = 1; i < nodeCount; i++) {
+                const source = state.nodes[i];
+                const target = state.nodes[Math.floor(Math.random() * i)];
+                const weight = Math.floor(Math.random() * 10) + 1;
+                
+                state.edges.push({
+                    source: source,
+                    target: target,
+                    weight: weight
+                });
+            }
+            
+            const extraEdges = Math.floor(Math.random() * 3) + 1;
+            for (let i = 0; i < extraEdges; i++) {
+                const sourceIndex = Math.floor(Math.random() * nodeCount);
+                let targetIndex = Math.floor(Math.random() * nodeCount);
+                
+                while (targetIndex === sourceIndex) {
+                    targetIndex = Math.floor(Math.random() * nodeCount);
+                }
+                
+                const source = state.nodes[sourceIndex];
+                const target = state.nodes[targetIndex];
+                
+                const edgeExists = state.edges.some(e => 
+                    (e.source.id === source.id && e.target.id === target.id) ||
+                    (e.source.id === target.id && e.target.id === source.id)
+                );
+                
+                if (!edgeExists) {
+                    const weight = Math.floor(Math.random() * 10) + 1;
+                    state.edges.push({
+                        source: source,
+                        target: target,
+                        weight: weight
+                    });
+                }
+            }
+            
+            updateGraph();
+            addLogEntry(`Generated random graph with ${nodeCount} nodes and ${state.edges.length} edges`);
+        }
+
+        function resetGraph() {
+            state.nodes = [];
+            state.edges = [];
+            state.nextNodeId = 1;
+            state.startNode = null;
+            state.mstEdges = [];
+            state.shortestPathEdges = [];
+            state.currentEdges = [];
+            updateGraph();
+            addLogEntry("Graph reset");
+        }
+
+        // Algorithm execution functions
+        function runAlgorithm() {
+            const algorithm = document.getElementById('algorithmSelect').value;
+            state.selectedAlgorithm = algorithm;
+            
+            if (state.nodes.length === 0) {
+                addLogEntry("Error: No nodes in the graph");
+                return;
+            }
+            
+            if ((algorithm === 'dijkstra' || algorithm === 'dial') && !state.startNode) {
+                addLogEntry("Error: Please set a start node for path algorithms");
+                return;
+            }
+            
+            resetVisualization();
+            
+            document.getElementById('resetVizBtn').disabled = false;
+            
+            state.visualizationSpeed = 1100 - (document.getElementById('speedControl').value * 100);
+            
+            switch(algorithm) {
+                case 'kruskal':
+                    executeKruskal();
+                    break;
+                case 'prim':
+                    executePrim();
+                    break;
+                case 'boruvka':
+                    executeBoruvka();
+                    break;
+                case 'dijkstra':
+                    executeDijkstra();
+                    break;
+                case 'dial':
+                    executeDial();
+                    break;
+            }
+        }
+
+        function executeKruskal() {
+            addLogEntry("Starting Kruskal's Algorithm...");
+            
+            const sortedEdges = [...state.edges].sort((a, b) => a.weight - b.weight);
+            const parent = {};
+            const rank = {};
+            
+            state.nodes.forEach(node => {
+                parent[node.id] = node.id;
+                rank[node.id] = 0;
+            });
+            
+            function find(nodeId) {
+                if (parent[nodeId] !== nodeId) {
+                    parent[nodeId] = find(parent[nodeId]);
+                }
+                return parent[nodeId];
+            }
+            
+            function union(nodeId1, nodeId2) {
+                const root1 = find(nodeId1);
+                const root2 = find(nodeId2);
+                
+                if (root1 !== root2) {
+                    if (rank[root1] > rank[root2]) {
+                        parent[root2] = root1;
+                    } else if (rank[root1] < rank[root2]) {
+                        parent[root1] = root2;
+                    } else {
+                        parent[root2] = root1;
+                        rank[root1]++;
+                    }
+                    return true;
+                }
+                return false;
+            }
+            
+            state.mstEdges = [];
+            let totalWeight = 0;
+            let step = 0;
+            
+            function processStep() {
+                if (step >= sortedEdges.length || state.mstEdges.length === state.nodes.length - 1) {
+                    clearInterval(state.visualizationInterval);
+                    state.currentEdges = [];
+                    updateGraph();
+                    
+                    document.getElementById('results').innerHTML = `
+                        <p><strong>Kruskal's Algorithm Results:</strong></p>
+                        <p>Total MST Weight: ${totalWeight}</p>
+                        <p>Edges in MST: ${state.mstEdges.map(e => `(${e.source.id}-${e.target.id})`).join(', ')}</p>
+                    `;
+                    
+                    addLogEntry(`Kruskal's Algorithm completed. Total MST weight: ${totalWeight}`);
+                    return;
+                }
+                
+                const edge = sortedEdges[step];
+                step++;
+                
+                state.currentEdges = [edge];
+                updateGraph();
+                
+                addLogEntry(`Considering edge (${edge.source.id}-${edge.target.id}) with weight ${edge.weight}`);
+                
+                setTimeout(() => {
+                    if (union(edge.source.id, edge.target.id)) {
+                        state.mstEdges.push(edge);
+                        totalWeight += edge.weight;
+                        
+                        state.currentEdges = [];
+                        updateGraph();
+                        
+                        addLogEntry(`Added edge (${edge.source.id}-${edge.target.id}) with weight ${edge.weight} to MST`);
+                    } else {
+                        state.currentEdges = [];
+                        updateGraph();
+                        addLogEntry(`Edge (${edge.source.id}-${edge.target.id}) would create a cycle. Skipping.`);
+                    }
+                    
+                    state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+                }, state.visualizationSpeed / 2);
+            }
+            
+            state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+        }
+
+        function executePrim() {
+            addLogEntry("Starting Prim's Algorithm...");
+            
+            const startNodeId = state.startNode || state.nodes[0].id;
+            const visited = new Set();
+            state.mstEdges = [];
+            let totalWeight = 0;
+            
+            const pq = [];
+            
+            visited.add(startNodeId);
+            highlightNode(getNodeById(startNodeId), 'visited-node');
+            addLogEntry(`Starting from node ${startNodeId}`);
+            
+            getEdgesFromNode(startNodeId).forEach(edge => {
+                pq.push({edge: edge, source: startNodeId});
+            });
+            pq.sort((a, b) => a.edge.weight - b.edge.weight);
+            
+            function processStep() {
+                if (visited.size === state.nodes.length || pq.length === 0) {
+                    clearInterval(state.visualizationInterval);
+                    state.currentEdges = [];
+                    updateGraph();
+                    
+                    document.getElementById('results').innerHTML = `
+                        <p><strong>Prim's Algorithm Results:</strong></p>
+                        <p>Total MST Weight: ${totalWeight}</p>
+                        <p>Edges in MST: ${state.mstEdges.map(e => `(${e.source.id}-${e.target.id})`).join(', ')}</p>
+                    `;
+                    
+                    addLogEntry(`Prim's Algorithm completed. Total MST weight: ${totalWeight}`);
+                    return;
+                }
+                
+                const {edge, source} = pq.shift();
+                const {target, weight} = edge;
+                
+                const newId = source === edge.source.id ? edge.target.id : edge.source.id;
+                
+                state.currentEdges = [edge];
+                updateGraph();
+                
+                addLogEntry(`Considering edge (${edge.source.id}-${edge.target.id}) with weight ${weight}`);
+                
+                setTimeout(() => {
+                    if (!visited.has(newId)) {
+                        state.mstEdges.push(edge);
+                        totalWeight += weight;
+                        visited.add(newId);
+                        
+                        state.currentEdges = [];
+                        updateGraph();
+                        
+                        highlightNode(getNodeById(newId), 'visited-node');
+                        addLogEntry(`Added edge (${edge.source.id}-${edge.target.id}) with weight ${weight} to MST`);
+                        
+                        getEdgesFromNode(newId).forEach(e => {
+                            const otherId = e.source.id === newId ? e.target.id : e.source.id;
+                            if (!visited.has(otherId)) {
+                                pq.push({edge: e, source: newId});
+                            }
+                        });
+                        pq.sort((a, b) => a.edge.weight - b.edge.weight);
+                    } else {
+                        state.currentEdges = [];
+                        updateGraph();
+                        addLogEntry(`Edge (${edge.source.id}-${edge.target.id}) would create a cycle. Skipping.`);
+                    }
+                    
+                    state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+                }, state.visualizationSpeed / 2);
+            }
+            
+            state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+        }
+
+        function executeBoruvka() {
+            addLogEntry("Starting Boruvka's Algorithm...");
+            
+            // Initialize components - each node is its own component
+            const components = new Map();
+            state.nodes.forEach(node => {
+                components.set(node.id, { nodes: new Set([node.id]), minEdge: null });
+            });
+            
+            state.mstEdges = [];
+            let totalWeight = 0;
+            
+            function processStep() {
+                // Check if we're done (only one component left)
+                if (components.size <= 1) {
+                    clearInterval(state.visualizationInterval);
+                    state.currentEdges = [];
+                    updateGraph();
+                    
+                    document.getElementById('results').innerHTML = `
+                        <p><strong>Boruvka's Algorithm Results:</strong></p>
+                        <p>Total MST Weight: ${totalWeight}</p>
+                        <p>Edges in MST: ${state.mstEdges.map(e => `(${e.source.id}-${e.target.id})`).join(', ')}</p>
+                    `;
+                    
+                    addLogEntry(`Boruvka's Algorithm completed. Total MST weight: ${totalWeight}`);
+                    return;
+                }
+                
+                // Reset min edges for each component
+                components.forEach(comp => {
+                    comp.minEdge = null;
+                });
+                
+                // Find the minimum weight edge for each component
+                state.edges.forEach(edge => {
+                    const comp1 = findComponent(components, edge.source.id);
+                    const comp2 = findComponent(components, edge.target.id);
+                    
+                    if (comp1 !== comp2) {
+                        // Update min edge for comp1
+                        if (!components.get(comp1).minEdge || edge.weight < components.get(comp1).minEdge.weight) {
+                            components.get(comp1).minEdge = edge;
+                        }
+                        
+                        // Update min edge for comp2
+                        if (!components.get(comp2).minEdge || edge.weight < components.get(comp2).minEdge.weight) {
+                            components.get(comp2).minEdge = edge;
+                        }
+                    }
+                });
+                
+                // Check if we found any edges to add
+                let foundEdge = false;
+                components.forEach(comp => {
+                    if (comp.minEdge) {
+                        foundEdge = true;
+                    }
+                });
+                
+                if (!foundEdge) {
+                    clearInterval(state.visualizationInterval);
+                    state.currentEdges = [];
+                    updateGraph();
+                    addLogEntry("Boruvka's Algorithm completed (no more edges to add).");
+                    return;
+                }
+                
+                // Process the first component with a min edge
+                let processedComponent = null;
+                let minEdgeToProcess = null;
+                
+                for (let [compId, comp] of components) {
+                    if (comp.minEdge) {
+                        processedComponent = compId;
+                        minEdgeToProcess = comp.minEdge;
+                        break;
+                    }
+                }
+                
+                if (!minEdgeToProcess) {
+                    state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+                    return;
+                }
+                
+                const edge = minEdgeToProcess;
+                const comp1 = findComponent(components, edge.source.id);
+                const comp2 = findComponent(components, edge.target.id);
+                
+                // Highlight the current edge
+                state.currentEdges = [edge];
+                updateGraph();
+                
+                addLogEntry(`Considering edge (${edge.source.id}-${edge.target.id}) with weight ${edge.weight} for component ${comp1}`);
+                
+                setTimeout(() => {
+                    if (comp1 !== comp2) {
+                        // Add edge to MST
+                        state.mstEdges.push(edge);
+                        totalWeight += edge.weight;
+                        
+                        // Merge components
+                        const comp1Data = components.get(comp1);
+                        const comp2Data = components.get(comp2);
+                        
+                        // Create merged component
+                        const mergedNodes = new Set([...comp1Data.nodes, ...comp2Data.nodes]);
+                        const newCompId = Math.min(comp1, comp2);
+                        
+                        // Remove old components
+                        components.delete(comp1);
+                        components.delete(comp2);
+                        
+                        // Add merged component
+                        components.set(newCompId, { nodes: mergedNodes, minEdge: null });
+                        
+                        // Clear current edge and update graph
+                        state.currentEdges = [];
+                        updateGraph();
+                        
+                        addLogEntry(`Added edge (${edge.source.id}-${edge.target.id}) with weight ${edge.weight} to MST`);
+                        addLogEntry(`Merged components ${comp1} and ${comp2} into component ${newCompId}`);
+                    } else {
+                        // Remove the current edge highlight
+                        state.currentEdges = [];
+                        updateGraph();
+                        addLogEntry(`Edge (${edge.source.id}-${edge.target.id}) would create a cycle. Skipping.`);
+                    }
+                    
+                    // Continue to next step
+                    state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+                }, state.visualizationSpeed / 2);
+            }
+            
+            // Start the algorithm
+            state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+        }
+
+        function executeDijkstra() {
+            addLogEntry("Starting Dijkstra's Algorithm...");
+            
+            const startNodeId = state.startNode;
+            const distances = {};
+            const previous = {};
+            const visited = new Set();
+            const unvisited = new Set(state.nodes.map(node => node.id));
+            
+            state.nodes.forEach(node => {
+                distances[node.id] = node.id === startNodeId ? 0 : Infinity;
+                previous[node.id] = null;
+            });
+            
+            highlightNode(getNodeById(startNodeId), 'visited-node');
+            addLogEntry(`Starting from node ${startNodeId}`);
+            
+            function processStep() {
+                if (unvisited.size === 0) {
+                    clearInterval(state.visualizationInterval);
+                    state.currentEdges = [];
+                    highlightShortestPaths(previous, startNodeId);
+                    displayDijkstraResults(distances, previous, startNodeId);
+                    return;
+                }
+                
+                let minNodeId = null;
+                unvisited.forEach(nodeId => {
+                    if (minNodeId === null || distances[nodeId] < distances[minNodeId]) {
+                        minNodeId = nodeId;
+                    }
+                });
+                
+                if (minNodeId === null || distances[minNodeId] === Infinity) {
+                    clearInterval(state.visualizationInterval);
+                    state.currentEdges = [];
+                    highlightShortestPaths(previous, startNodeId);
+                    displayDijkstraResults(distances, previous, startNodeId);
+                    return;
+                }
+                
+                unvisited.delete(minNodeId);
+                visited.add(minNodeId);
+                
+                if (minNodeId !== startNodeId) {
+                    highlightNode(getNodeById(minNodeId), 'visited-node');
+                    addLogEntry(`Visited node ${minNodeId} with distance ${distances[minNodeId]}`);
+                }
+                
+                const edges = getEdgesFromNode(minNodeId);
+                let edgeIndex = 0;
+                
+                function processEdge() {
+                    if (edgeIndex >= edges.length) {
+                        state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+                        return;
+                    }
+                    
+                    const edge = edges[edgeIndex];
+                    edgeIndex++;
+                    
+                    const neighborId = getOtherNode(edge, minNodeId).id;
+                    
+                    if (!visited.has(neighborId)) {
+                        const alt = distances[minNodeId] + edge.weight;
+                        
+                        state.currentEdges = [edge];
+                        updateGraph();
+                        
+                        addLogEntry(`Considering edge to node ${neighborId} with weight ${edge.weight}`);
+                        
+                        setTimeout(() => {
+                            if (alt < distances[neighborId]) {
+                                distances[neighborId] = alt;
+                                previous[neighborId] = minNodeId;
+                                
+                                state.currentEdges = [];
+                                updateGraph();
+                                addLogEntry(`Updated distance to node ${neighborId}: ${alt}`);
+                            } else {
+                                state.currentEdges = [];
+                                updateGraph();
+                                addLogEntry(`No improvement for node ${neighborId}`);
+                            }
+                            
+                            processEdge();
+                        }, state.visualizationSpeed / 2);
+                    } else {
+                        processEdge();
+                    }
+                }
+                
+                processEdge();
+            }
+            
+            state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+        }
+
+        function executeDial() {
+            addLogEntry("Starting Dial's Algorithm...");
+            
+            const startNodeId = state.startNode;
+            const distances = {};
+            const previous = {};
+            const visited = new Set();
+            
+            let maxWeight = 0;
+            state.edges.forEach(edge => {
+                if (edge.weight > maxWeight) maxWeight = edge.weight;
+            });
+            
+            const numBuckets = maxWeight * state.nodes.length + 1;
+            const buckets = Array(numBuckets).fill().map(() => new Set());
+            
+            state.nodes.forEach(node => {
+                distances[node.id] = node.id === startNodeId ? 0 : Infinity;
+                previous[node.id] = null;
+            });
+            
+            buckets[0].add(startNodeId);
+            
+            highlightNode(getNodeById(startNodeId), 'visited-node');
+            addLogEntry(`Starting from node ${startNodeId}`);
+            
+            let currentBucket = 0;
+            
+            function processStep() {
+                if (currentBucket >= numBuckets) {
+                    clearInterval(state.visualizationInterval);
+                    state.currentEdges = [];
+                    highlightShortestPaths(previous, startNodeId);
+                    displayDijkstraResults(distances, previous, startNodeId, "Dial's");
+                    return;
+                }
+                
+                if (buckets[currentBucket].size === 0) {
+                    currentBucket++;
+                    state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed / 2);
+                    return;
+                }
+                
+                const nodeId = Array.from(buckets[currentBucket])[0];
+                buckets[currentBucket].delete(nodeId);
+                
+                if (visited.has(nodeId)) {
+                    state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed / 2);
+                    return;
+                }
+                
+                visited.add(nodeId);
+                
+                if (nodeId !== startNodeId) {
+                    highlightNode(getNodeById(nodeId), 'visited-node');
+                    addLogEntry(`Visited node ${nodeId} with distance ${distances[nodeId]}`);
+                }
+                
+                const edges = getEdgesFromNode(nodeId);
+                let edgeIndex = 0;
+                
+                function processEdge() {
+                    if (edgeIndex >= edges.length) {
+                        currentBucket++;
+                        state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+                        return;
+                    }
+                    
+                    const edge = edges[edgeIndex];
+                    edgeIndex++;
+                    
+                    const neighborId = getOtherNode(edge, nodeId).id;
+                    
+                    if (!visited.has(neighborId)) {
+                        const alt = distances[nodeId] + edge.weight;
+                        
+                        state.currentEdges = [edge];
+                        updateGraph();
+                        
+                        addLogEntry(`Considering edge to node ${neighborId} with weight ${edge.weight}`);
+                        
+                        setTimeout(() => {
+                            if (alt < distances[neighborId]) {
+                                distances[neighborId] = alt;
+                                previous[neighborId] = nodeId;
+                                
+                                for (let i = 0; i < numBuckets; i++) {
+                                    if (buckets[i].has(neighborId)) {
+                                        buckets[i].delete(neighborId);
+                                        break;
+                                    }
+                                }
+                                
+                                buckets[alt].add(neighborId);
+                                
+                                state.currentEdges = [];
+                                updateGraph();
+                                addLogEntry(`Updated distance to node ${neighborId}: ${alt}`);
+                            } else {
+                                state.currentEdges = [];
+                                updateGraph();
+                                addLogEntry(`No improvement for node ${neighborId}`);
+                            }
+                            
+                            processEdge();
+                        }, state.visualizationSpeed / 2);
+                    } else {
+                        processEdge();
+                    }
+                }
+                
+                processEdge();
+            }
+            
+            state.visualizationInterval = setTimeout(processStep, state.visualizationSpeed);
+        }
+
+        // Helper functions
+        function getNodeById(id) {
+            return state.nodes.find(node => node.id === id);
+        }
+
+        function getEdgesFromNode(nodeId) {
+            return state.edges.filter(edge => 
+                edge.source.id === nodeId || edge.target.id === nodeId
+            );
+        }
+
+        function getOtherNode(edge, nodeId) {
+            return edge.source.id === nodeId ? edge.target : edge.source;
+        }
+
+        function findComponent(components, nodeId) {
+            for (let [compId, comp] of components) {
+                if (comp.nodes.has(nodeId)) {
+                    return compId;
+                }
+            }
+            return null;
+        }
+
+        function highlightShortestPaths(previous, startNodeId) {
+            state.shortestPathEdges = [];
+            
+            state.nodes.forEach(node => {
+                if (node.id !== startNodeId && previous[node.id] !== null) {
+                    let currentNode = node.id;
+                    while (previous[currentNode] !== null) {
+                        const edge = state.edges.find(e => 
+                            (e.source.id === currentNode && e.target.id === previous[currentNode]) ||
+                            (e.source.id === previous[currentNode] && e.target.id === currentNode)
+                        );
+                        
+                        if (edge && !state.shortestPathEdges.some(e => 
+                            (e.source.id === edge.source.id && e.target.id === edge.target.id) ||
+                            (e.source.id === edge.target.id && e.target.id === edge.source.id)
+                        )) {
+                            state.shortestPathEdges.push(edge);
+                        }
+                        
+                        currentNode = previous[currentNode];
+                        if (currentNode === startNodeId) break;
+                    }
+                }
+            });
+            
+            updateGraph();
+        }
+
+        function displayDijkstraResults(distances, previous, startNodeId, algorithmName = "Dijkstra's") {
+            let resultHTML = `<p><strong>${algorithmName} Algorithm Results:</strong></p>`;
+            state.nodes.forEach(node => {
+                if (node.id !== startNodeId) {
+                    const path = getPath(previous, startNodeId, node.id);
+                    if (path.length > 0 && distances[node.id] < Infinity) {
+                        resultHTML += `<p>Shortest path to node ${node.id}: ${path.join(' -> ')} (distance: ${distances[node.id]})</p>`;
+                    } else {
+                        resultHTML += `<p>No path to node ${node.id}</p>`;
+                    }
+                }
+            });
+            
+            document.getElementById('results').innerHTML = resultHTML;
+            addLogEntry(`${algorithmName} Algorithm completed.`);
+        }
+
+        function getPath(previous, startNodeId, targetNodeId) {
+            const path = [];
+            let currentNode = targetNodeId;
+            
+            while (currentNode !== null && currentNode !== undefined) {
+                path.unshift(currentNode);
+                currentNode = previous[currentNode];
+                
+                if (currentNode === startNodeId) {
+                    path.unshift(startNodeId);
+                    break;
+                }
+            }
+            
+            return path;
+        }
+
+        function highlightNode(node, className) {
+            nodesGroup.selectAll('.node')
+                .filter(d => d.id === node.id)
+                .attr('class', `node ${className}`);
+                
+            node.visited = (className === 'visited-node');
+        }
+
+        function resetVisualization() {
+            if (state.visualizationInterval) {
+                clearInterval(state.visualizationInterval);
+                state.visualizationInterval = null;
+            }
+            
+            edgesGroup.selectAll('.edge')
+                .attr('class', 'edge');
+                
+            nodesGroup.selectAll('.node')
+                .attr('class', 'node')
+                .attr('fill', d => d.id === state.startNode ? '#9b59b6' : '#4a6fa5');
+                
+            state.nodes.forEach(node => {
+                node.visited = false;
+            });
+            
+            state.mstEdges = [];
+            state.shortestPathEdges = [];
+            state.currentEdges = [];
+            
+            document.getElementById('results').innerHTML = '<p>No results yet. Run an algorithm to see results.</p>';
+            
+            addLogEntry("Visualization reset");
+        }
+
+        function addLogEntry(message) {
+            const log = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.textContent = message;
+            log.appendChild(entry);
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function toggleTheme() {
+            state.darkMode = !state.darkMode;
+            document.body.classList.toggle('dark-mode', state.darkMode);
+            document.getElementById('themeToggle').textContent = state.darkMode ? '☀️' : '🌙';
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            document.getElementById('addNodeBtn').addEventListener('click', addNode);
+            document.getElementById('removeNodeBtn').addEventListener('click', removeNode);
+            document.getElementById('addEdgeBtn').addEventListener('click', addEdge);
+            document.getElementById('removeEdgeBtn').addEventListener('click', removeEdge);
+            document.getElementById('setStartNodeBtn').addEventListener('click', setStartNode);
+            document.getElementById('setWeightBtn').addEventListener('click', setEdgeWeight);
+            document.getElementById('randomGraphBtn').addEventListener('click', generateRandomGraph);
+            document.getElementById('resetGraphBtn').addEventListener('click', resetGraph);
+            
+            document.getElementById('runAlgorithmBtn').addEventListener('click', runAlgorithm);
+            document.getElementById('resetVizBtn').addEventListener('click', resetVisualization);
+            
+            document.getElementById('speedControl').addEventListener('input', function() {
+                document.getElementById('speedValue').textContent = this.value;
+                state.visualizationSpeed = 1100 - (this.value * 100);
+            });
+            
+            document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+            
+            svg.on('click', function(event) {
+                if (state.mode === 'idle' || state.isDragging) return;
+                
+                const [x, y] = d3.pointer(event);
+                
+                if (state.mode === 'addNode') {
+                    handleCanvasClick(x, y);
+                    return;
+                }
+                
+                const clickedNode = state.nodes.find(node => {
+                    const dx = node.x - x;
+                    const dy = node.y - y;
+                    return Math.sqrt(dx * dx + dy * dy) < 20;
+                });
+                
+                if (clickedNode) {
+                    handleNodeClick(clickedNode);
+                    return;
+                }
+                
+                const clickedEdge = state.edges.find(edge => {
+                    const x1 = edge.source.x, y1 = edge.source.y;
+                    const x2 = edge.target.x, y2 = edge.target.y;
+                    
+                    const A = x - x1;
+                    const B = y - y1;
+                    const C = x2 - x1;
+                    const D = y2 - y1;
+                    
+                    const dot = A * C + B * D;
+                    const lenSq = C * C + D * D;
+                    let param = -1;
+                    
+                    if (lenSq !== 0) {
+                        param = dot / lenSq;
+                    }
+                    
+                    let xx, yy;
+                    
+                    if (param < 0) {
+                        xx = x1;
+                        yy = y1;
+                    } else if (param > 1) {
+                        xx = x2;
+                        yy = y2;
+                    } else {
+                        xx = x1 + param * C;
+                        yy = y1 + param * D;
+                    }
+                    
+                    const dx = x - xx;
+                    const dy = y - yy;
+                    return Math.sqrt(dx * dx + dy * dy) < 5;
+                });
+                
+                if (clickedEdge) {
+                    handleEdgeClick(clickedEdge);
+                }
+            });
+            
+            window.addEventListener('resize', () => {
+                const container = document.getElementById('graphCanvas');
+                svg.attr('width', container.clientWidth)
+                   .attr('height', container.clientHeight);
+                updateGraph();
+            });
+        }
+
+        // Initialize the application when the page loads
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
